@@ -1,35 +1,65 @@
 [gd_scene load_steps=2 format=3 uid="uid://ci6uysw8yr1aj"]
 
 [sub_resource type="GDScript" id="GDScript_6gkck"]
-script/source = "extends Node2D
+script/source = "extends Control
 
 var ext:AudioStreamOggEXT
 @onready var waveform:WaveformRenderer
 
+
+
+
 func _ready() -> void:
 	ext = AudioStreamOggEXT.new(\"res://example2.ogg\")
 	waveform = WaveformRenderer.new(ext)
-	waveform.distance = 100.0
+	waveform.distance = 1.0
 	%stream.stream = ext
 	%option.item_selected.connect(func(idx):
 		ext.load_ogg_file([\"res://example.ogg\",\"res://example2.ogg\",\"res://JRJRJR.ogg\"][idx])
 		)
 	
-	
-	waveform.position = Vector2(640,120)
-	add_child(waveform)
-	
+	$waveform_container.add_child(waveform)
+	waveform.size = $waveform_container.size
+	waveform.always_render = false
+	waveform.render_data()
 
-func _input(_event: InputEvent) -> void:
+
+func _unhandled_input(_event: InputEvent) -> void:
+	var scroll_depth = 10.0 * get_process_delta_time()
 	if Input.is_action_just_pressed(\"ui_accept\"):
+		start_playback()
+	
+	var target_variable = 'time'
+	if Input.is_action_pressed('ui_ctrl'):
+		target_variable = 'distance'
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_WHEEL_UP):
+		waveform[target_variable] -= scroll_depth
+		waveform.render_data()
+	
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_WHEEL_DOWN):
+		waveform[target_variable] += scroll_depth
+		waveform.render_data()
+
+var can_start_playback = false
+
+func start_playback():
+	if !can_start_playback:
 		%stream.play()
+	else:
+		%stream.set_stream_paused(true)
+	
+	can_start_playback = !can_start_playback
+	waveform.always_render = can_start_playback
 
 func _process(_delta: float) -> void:
-	if ext == null: return
+	if ext == null || !can_start_playback: return
 	waveform.time = %stream.get_playback_position()
 "
 
-[node name="main" type="Node2D"]
+[node name="main" type="Control"]
+custom_minimum_size = Vector2(1280, 720)
+layout_mode = 3
+anchors_preset = 0
 script = SubResource("GDScript_6gkck")
 
 [node name="stream" type="AudioStreamPlayer" parent="."]
@@ -37,10 +67,14 @@ unique_name_in_owner = true
 
 [node name="option" type="OptionButton" parent="."]
 unique_name_in_owner = true
-offset_left = 11.0
-offset_top = 79.0
-offset_right = 123.0
-offset_bottom = 110.0
+layout_mode = 1
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_top = -15.5
+offset_right = 112.0
+offset_bottom = 15.5
+grow_vertical = 2
 focus_mode = 0
 selected = 1
 item_count = 3
@@ -50,3 +84,14 @@ popup/item_1/text = "example 2"
 popup/item_1/id = 1
 popup/item_2/text = "JRJRJR"
 popup/item_2/id = 2
+
+[node name="waveform_container" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 13
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -50.0
+offset_right = 50.0
+grow_horizontal = 2
+grow_vertical = 2

@@ -11,55 +11,73 @@ var minimum_wave_width := 0.5
 var wave_width:float = -1.0
 var wave_color:Color = Color.WHITE
 var bg_color:Color = Color.BLACK
-var antialiasing := true
+var antialiasing := false
 var always_render = true
 
 enum channel {left,right}
 var sample_channel:channel = channel.left
-
+var task_id: int = -1
 
 
 func _init(p_ext:AudioStreamOggEXT) -> void:
 	clip_contents = true
 	size = Vector2(100,500)
 	ext = p_ext
-	
+
 
 
 func _process(_delta: float) -> void:
 	if always_render: render_data()
 
+
+
 func render_data():
 	clear()
+	if sample_channel as int > ext.channel_size:
+		sample_channel = ext.channel_size as channel
+	var this_channel = ['x','y'][sample_channel as int]
+	var center = size.x / 2
 	
 	if ext.pcm.is_empty(): 
 		printerr('pcm is empty') 
 		process_mode = Node.PROCESS_MODE_DISABLED
+		build_line(center,center,0) ; build_line(center,center,size.y)
 		return
 	
-	var center = size.x / 2
-	var this_channel = ['x','y'][sample_channel as int]
-	#each frame is the left and right channel volume in a vector so this works
+	
 	
 	for pixel in range(size.y):
-		var pixel_time = time + (float(pixel) / size.y) * distance
-		var sample_idx = time_to_index(pixel_time)
-		if sample_idx >= ext.pcm.size(): continue
+		#we need range start/end so we can average out the waveform sort of
+		#this makes the waveform easier to look at, especially when time is moving
+		var range_start = time + (pixel / size.y) * abs(distance)
+		var range_end = time + ((pixel + 1) / size.y) * abs(distance)
 		
-		var frame = ext.pcm[sample_idx] * amplitude
-		var this_sample = frame[this_channel]
+		var sample_min_start = ext.time_to_index(range_start)
+		var sample_max_start = ext.time_to_index(range_end)
 		
-		var max_size = 0 ; var min_size = 0
-		max_size = max(this_sample * center, minimum_wave_width)
-		min_size = min(this_sample * center, -minimum_wave_width)
+		if sample_min_start >= ext.pcm.size() || sample_min_start < 0: 
+			build_line(center,center,pixel)
+			continue
 		
-		var left_x_vert = center - max_size
-		var right_x_vert = center - min_size
-		build_line(left_x_vert,right_x_vert,pixel)
+		sample_max_start = min(sample_max_start,ext.pcm.size())
+		var max_size = -INF ; var min_size = INF
+		
+		
+		for sample in range(sample_min_start, sample_max_start):
+			var this_sample = ext.pcm[sample][this_channel] * amplitude
+			max_size = max(max_size, this_sample) 
+			min_size = min(min_size, this_sample) 
+		
+		
+		max_size = max(max_size * center, minimum_wave_width)
+		min_size = min(min_size * center, -minimum_wave_width)
+		
+		var left_vert = center - max_size ; var right_vert = center - min_size
+		build_line(left_vert,right_vert,pixel)
 	queue_redraw()
 
-func time_to_index(p_time: float) -> int:
-	return clampi(floori(p_time * ext.sample_rate),0,ext.pcm.size())
+
+
 
 func _draw():
 	draw_rect(Rect2(Vector2.ZERO,size),bg_color)
@@ -67,6 +85,7 @@ func _draw():
 	if antialiasing and wave_width < 0: wave_width = 1.0
 	
 	draw_polyline(vertices,wave_color,wave_width,antialiasing)
+	
 
 func build_line(x,xx,y):
 	var line = [Vector2(x, y),Vector2(xx, y)]
