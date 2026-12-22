@@ -1,27 +1,32 @@
 class_name AudioStreamOggEXT ; extends AudioStreamOggVorbis
 
+##stored pcm of the current stream
 var pcm:PackedVector2Array
 
+##sample rate
 var sample_rate:float:
 	get():
 		return packet_sequence.sampling_rate
 
-var mix_rate:float:
-	get():
-		return AudioServer.get_mix_rate()
-
+##length of the current stream, in seconds
 var length:float:
 	get():
 		return get_length()
 
+##size of the current sample's stereo channels
 var channel_size:int:
 	get():
 		return 1 if is_monophonic() else 2
+
+var _mix_rate:float:
+	get():
+		return AudioServer.get_mix_rate()
 
 func _init(p_path:String = '') -> void:
 	if p_path.is_empty(): return
 	load_ogg_file(p_path)
 
+##sets the pcm of this stream
 func get_pcm():
 	pcm.clear()
 	var playback := instantiate_playback()
@@ -39,7 +44,7 @@ func get_pcm():
 
 ##returns the index of the pcm at "time"
 func time_to_index(p_time: float) -> int:
-	return clampi(int(p_time * mix_rate),0,pcm.size())
+	return clampi(int(p_time * _mix_rate),0,pcm.size())
 
 ##loads the given path into this stream and gets the pcm
 func load_ogg_file(p_path:String): 

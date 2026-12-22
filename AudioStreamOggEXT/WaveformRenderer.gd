@@ -1,28 +1,51 @@
 class_name WaveformRenderer ; extends Control
 
+
+##sampled stereo channels
 enum channel {left,right}
 
+##the current AudioStreamOggExt
 var ext:AudioStreamOggEXT
 
+##the currently sampled stereo channel
 var sample_channel:channel = channel.left
-var vertices:PackedVector2Array
 
-#both of these are in seconds
-var time:float = 0.0 ; var distance:float = 1.0 
+##time in seconds
+var time:float = 0.0
 
+##render distance in seconds
+var distance:float = 1.0 
+
+##amplitude of the current waveform
 var amplitude:float = 1.0
+
+##minimum width of the current waveform
 var minimum_wave_width := 0.5
+
+##thickness of the rendered waveform
 var wave_width:float = -1.0
+
+##wave color
 var wave_color:Color = Color.WHITE
+
+##background color
 var bg_color:Color = Color.BLACK
+
+##antialiasing
 var antialiasing := false
+
+##re-renders this waveform every frame
 var always_render = false
+
+var _vertices:PackedVector2Array
+
 
 func _init(p_ext:AudioStreamOggEXT = null) -> void:
 	clip_contents = true #if disabled the waveform renders beyond the control
 	size = Vector2(100,500)
 	ext = p_ext
 
+##renders the current data whenever time or distance changes.
 ##recomended if the waveform updates through a process, 
 ##but time/distance doesnt change every frame
 func update_waveform(p_time := time,p_distance := distance):
@@ -30,13 +53,13 @@ func update_waveform(p_time := time,p_distance := distance):
 	time = p_time ; distance = p_distance
 	render_data()
 
-
+##renders the current data whenever called
 func render_data():
 	var center = size.x / 2
-	clear()
+	_clear()
 	
 	if ext == null:
-		build_line(center,center,0) ; build_line(center,center,size.y)
+		_build_line(center,center,0) ; _build_line(center,center,size.y)
 		return
 	
 	
@@ -48,7 +71,7 @@ func render_data():
 	if ext.pcm.is_empty(): 
 		printerr('pcm is empty') 
 		process_mode = Node.PROCESS_MODE_DISABLED
-		build_line(center,center,0) ; build_line(center,center,size.y)
+		_build_line(center,center,0) ; _build_line(center,center,size.y)
 		return
 	
 	for pixel in range(size.y):
@@ -61,7 +84,7 @@ func render_data():
 		var sample_max_start = ext.time_to_index(range_end)
 		
 		if sample_min_start >= ext.pcm.size() || sample_min_start < 0: 
-			build_line(center,center,pixel)
+			_build_line(center,center,pixel)
 			continue
 		
 		sample_max_start = min(sample_max_start,ext.pcm.size())
@@ -76,7 +99,7 @@ func render_data():
 		min_size = min(min_size * center, -minimum_wave_width)
 		
 		var left_vert = center - max_size ; var right_vert = center - min_size
-		build_line(left_vert,right_vert,pixel)
+		_build_line(left_vert,right_vert,pixel)
 	queue_redraw()
 
 func _process(_delta: float) -> void:
@@ -84,13 +107,13 @@ func _process(_delta: float) -> void:
 
 func _draw():
 	draw_rect(Rect2(Vector2.ZERO,size),bg_color)
-	if vertices.is_empty(): return
+	if _vertices.is_empty(): return
 	if antialiasing and wave_width < 0: wave_width = 1.0
-	draw_polyline(vertices,wave_color,wave_width,antialiasing)
+	draw_polyline(_vertices,wave_color,wave_width,antialiasing)
 
-func build_line(x,xx,y):
+func _build_line(x,xx,y):
 	var line = [Vector2(x, y),Vector2(xx, y)]
-	vertices.append_array(line)
+	_vertices.append_array(line)
 
-func clear():
-	vertices.clear()
+func _clear():
+	_vertices.clear()
