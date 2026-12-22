@@ -1,4 +1,4 @@
-simple waveform renderer / ogg stream extension for godot,
+simple waveform renderer for godot,
 
 to use simply
 
