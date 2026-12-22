@@ -3,25 +3,30 @@
 [sub_resource type="GDScript" id="GDScript_6gkck"]
 script/source = "extends Control
 
-var ext:AudioStreamOggEXT
+const example_paths:PackedStringArray = [\"res://example.ogg\",\"res://example2.ogg\"]
+
 @onready var waveform:WaveformRenderer
 
-
+var can_start_playback = false
+var ext:AudioStreamOggEXT
 
 
 func _ready() -> void:
-	ext = AudioStreamOggEXT.new(\"res://example2.ogg\")
+	for path in example_paths: %option.add_item(path)
+		
+	ext = AudioStreamOggEXT.new(example_paths[0])
 	waveform = WaveformRenderer.new(ext)
-	waveform.distance = 1.0
 	%stream.stream = ext
-	%option.item_selected.connect(func(idx):
-		ext.load_ogg_file([\"res://example.ogg\",\"res://example2.ogg\",\"res://JRJRJR.ogg\"][idx])
-		)
-	
 	$waveform_container.add_child(waveform)
 	waveform.size = $waveform_container.size
-	waveform.always_render = false
 	waveform.render_data()
+	
+	%option.item_selected.connect(func(idx):
+		%stream.stop()
+		can_start_playback = false
+		ext.load_ogg_file(example_paths[idx])
+		waveform.update_waveform(0.0)
+	)
 
 
 func _unhandled_input(_event: InputEvent) -> void:
@@ -29,7 +34,7 @@ func _unhandled_input(_event: InputEvent) -> void:
 	if Input.is_action_just_pressed(\"ui_accept\"):
 		start_playback()
 	
-	var target_variable = 'time'
+	var target_variable = 'time' if !can_start_playback else 'distance'
 	if Input.is_action_pressed('ui_ctrl'):
 		target_variable = 'distance'
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_WHEEL_UP):
@@ -40,20 +45,23 @@ func _unhandled_input(_event: InputEvent) -> void:
 		waveform[target_variable] += scroll_depth
 		waveform.render_data()
 
-var can_start_playback = false
+
 
 func start_playback():
-	if !can_start_playback:
-		%stream.play()
-	else:
-		%stream.set_stream_paused(true)
+	if !can_start_playback: %stream.play()
+	else: %stream.set_stream_paused(true)
 	
 	can_start_playback = !can_start_playback
-	waveform.always_render = can_start_playback
 
+var can_update = false
 func _process(_delta: float) -> void:
 	if ext == null || !can_start_playback: return
-	waveform.time = %stream.get_playback_position()
+	
+	can_update = !can_update ; if !can_update: return
+	waveform.update_waveform(%stream.get_playback_position())
+	#NOTE smooth playback can tank framerate's if the render distance is high enough,
+	#so id reccomend figuring out a good way to defer the ammount of time's the waveform 
+	#needs to rerender (updating every measure of a song or every other frame)
 "
 
 [node name="main" type="Control"]
@@ -76,14 +84,6 @@ offset_right = 112.0
 offset_bottom = 15.5
 grow_vertical = 2
 focus_mode = 0
-selected = 1
-item_count = 3
-popup/item_0/text = "example 1"
-popup/item_0/id = 0
-popup/item_1/text = "example 2"
-popup/item_1/id = 1
-popup/item_2/text = "JRJRJR"
-popup/item_2/id = 2
 
 [node name="waveform_container" type="Control" parent="."]
 layout_mode = 1
@@ -95,3 +95,11 @@ offset_left = -50.0
 offset_right = 50.0
 grow_horizontal = 2
 grow_vertical = 2
+
+[node name="Label" type="Label" parent="."]
+layout_mode = 0
+offset_right = 365.0
+offset_bottom = 136.0
+text = "mouse wheel up/down - scroll time
+ctrl + mouse wheel - scroll render distance 
+enter/space bar - start playback"
